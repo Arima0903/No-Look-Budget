@@ -77,6 +77,7 @@
 				Models/ItemCategory.swift,
 				Models/SharedModelContainer.swift,
 				Services/TransactionService.swift,
+				Services/WidgetDataManager.swift,
 			);
 			target = 729484032F522AB5009C212A /* NoLookBudgetWidgetExtension */;
 		};
@@ -242,7 +243,6 @@
 			);
 			fileSystemSynchronizedGroups = (
 				72A19EBC2F58A1C8005F04F0 /* NoLookBudgetTests */,
-				AA00000200000001009C212A /* NoLookBudgetUITests */,
 			);
 			name = NoLookBudgetTests;
 			packageProductDependencies = (

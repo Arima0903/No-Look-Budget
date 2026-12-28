@@ -258,7 +258,9 @@ class DashboardViewModel: ObservableObject {
 
         // 当月表示中のみウィジェット用スナップショットを更新する
         if isCurrentMonth {
-            saveWidgetSnapshot()
+            WidgetDataManager.save(context: context)
+            // ウィジェットに即時反映
+            WidgetCenter.shared.reloadAllTimelines()
         }
 
         // UIの強制再描画のため
@@ -313,48 +315,5 @@ class DashboardViewModel: ObservableObject {
         }
         try? context.save()
         UserDefaults.standard.set(true, forKey: defaultCategoryKey)
-    }
-
-    /// App Group UserDefaults にウィジェット用スナップショットを書き込む
-    /// NOTE: WidgetDataManager.swift がプロジェクトに未登録のため、ここに実装を保持する
-    private func saveWidgetSnapshot() {
-        let suiteName = "group.com.arima0903.NoLookBudget"
-        let key = "widget_budget_snapshot_v1"
-        guard let defaults = UserDefaults(suiteName: suiteName) else { return }
-
-        let budget = currentBudget
-        let displayTotal = budget?.incomeAmount ?? budget?.totalAmount ?? 0.0
-        let fixedAndSavings = displayTotal - (budget?.totalAmount ?? 0.0)
-        let budgetSpent = (budget?.spentAmount ?? 0.0) + fixedAndSavings
-
-        struct CatSnap: Encodable {
-            let name: String; let remainingAmount: Int; let ratio: Double
-        }
-        struct Snap: Encodable {
-            let budgetTotal: Double; let budgetSpent: Double; let categories: [CatSnap]; let usePercentageDisplay: Bool
-        }
-        let usePercentage = UserDefaults.standard.bool(forKey: "widgetPercentageDisplay")
-        let isPremium = UserDefaults.standard.bool(forKey: "isPremiumEnabled")
-        // プレミアム: 最大9カテゴリ、無償: 6カテゴリ（その他は除外）
-        let displayCats = categories.filter { $0.name != ConfigurationViewModel.otherCategoryName }
-        let maxCats = isPremium ? 9 : 6
-        let snap = Snap(
-            budgetTotal: displayTotal,
-            budgetSpent: budgetSpent,
-            categories: Array(displayCats.prefix(maxCats)).map { cat in
-                let monthlySpent = categoryMonthlySpent[cat.id] ?? 0
-                return CatSnap(
-                    name: cat.name,
-                    remainingAmount: Int(cat.totalAmount - monthlySpent),
-                    ratio: cat.totalAmount > 0 ? (monthlySpent / cat.totalAmount) : 0.0
-                )
-            },
-            usePercentageDisplay: usePercentage
-        )
-        if let encoded = try? JSONEncoder().encode(snap) {
-            defaults.set(encoded, forKey: key)
-        }
-        // ウィジェットに即時反映
-        WidgetCenter.shared.reloadAllTimelines()
     }
 }

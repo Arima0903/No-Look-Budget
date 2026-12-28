@@ -129,7 +129,8 @@ final class NoLookBudgetUITests: XCTestCase {
         sleep(1)
         takeScreenshot(name: "IT-UI-001_04_チュートリアル_ステップ3")
 
-        nextButton.tap()
+        // ウィジェット配置ページには「次へ」がないため「あとで」で進む
+        app.buttons["あとで"].tap()
         sleep(1)
         takeScreenshot(name: "IT-UI-001_05_チュートリアル_ステップ4")
 
