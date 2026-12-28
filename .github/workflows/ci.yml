@@ -13,6 +13,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# bash を明示すると pipefail が有効になり、xcpretty にパイプしても xcodebuild の失敗を検知できる
+defaults:
+  run:
+    shell: bash
+
 jobs:
   # ---------------------------------------------------------------
   # 軽量CI: userstory → feature へのPR時（ビルド確認のみ）
