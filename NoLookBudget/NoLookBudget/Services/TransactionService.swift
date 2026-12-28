@@ -255,6 +255,7 @@ class TransactionService: TransactionServiceProtocol {
     }
 
     /// App Group UserDefaults にウィジェット用スナップショットを書き込む
+    /// NOTE: WidgetDataManager.swift がプロジェクトに未登録のため、ここに実装を保持する
     private func saveWidgetSnapshot() {
         let suiteName = "group.com.arima0903.NoLookBudget"
         let key = "widget_budget_snapshot_v1"
@@ -302,7 +303,6 @@ class TransactionService: TransactionServiceProtocol {
         struct Snap: Encodable {
             let budgetTotal: Double; let budgetSpent: Double; let categories: [CatSnap]; let usePercentageDisplay: Bool
         }
-        // ウィジェットのパーセント表示設定を取得（プレミアムユーザーのオプション）
         let usePercentage = UserDefaults.standard.bool(forKey: "widgetPercentageDisplay")
         let isPremiumFlag = UserDefaults.standard.bool(forKey: "isPremiumEnabled")
         let maxCats = isPremiumFlag ? 9 : 6

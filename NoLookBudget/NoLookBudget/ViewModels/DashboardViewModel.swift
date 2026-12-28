@@ -91,6 +91,7 @@ class DashboardViewModel: ObservableObject {
         let ctx = context ?? SharedModelContainer.shared.mainContext
         self.context = ctx
         self.transactionService = TransactionService(context: ctx)
+        migrateDefaultCategoriesIfNeeded()
         fetchData()
     }
 
@@ -130,33 +131,6 @@ class DashboardViewModel: ObservableObject {
 
         let catDesc = FetchDescriptor<ItemCategory>(sortBy: [SortDescriptor(\.orderIndex)])
         self.categories = (try? context.fetch(catDesc)) ?? []
-
-        // マイグレーション: 旧カテゴリを削除して新しい固定6カテゴリ + その他を作成
-        let defaultCategoryKey = "hasCreatedDefaultCategories_v3"
-        if !UserDefaults.standard.bool(forKey: defaultCategoryKey) {
-            // 既存の全カテゴリを削除
-            for cat in categories {
-                context.delete(cat)
-            }
-            // 新しい固定カテゴリを作成
-            let defaults: [(String, String, Int)] = [
-                ("食費", "fork.knife", 0),
-                ("交際費", "person.2.fill", 1),
-                ("日用品", "cart.fill", 2),
-                ("趣味・娯楽", "gamecontroller.fill", 3),
-                ("交通費", "tram.fill", 4),
-                ("美容・衣服", "tshirt.fill", 5),
-                ("その他", "ellipsis.circle.fill", 6),
-            ]
-            for (name, icon, order) in defaults {
-                let cat = ItemCategory(name: name, totalAmount: 0, spentAmount: 0, iconName: icon, orderIndex: order)
-                context.insert(cat)
-            }
-            try? context.save()
-            UserDefaults.standard.set(true, forKey: defaultCategoryKey)
-            // 挿入後に再取得して categories を更新
-            self.categories = (try? context.fetch(catDesc)) ?? []
-        }
 
         // 前月の借金フラグ＆振り返りレポート可否の計算（当月表示中のみ有効）
         self.hasDebtFromLastMonth = false
@@ -291,7 +265,58 @@ class DashboardViewModel: ObservableObject {
         self.objectWillChange.send()
     }
 
+    // 直近トランザクションの削除
+    func deleteRecentTransaction(at offsets: IndexSet) {
+        offsets.forEach { index in
+            let item = recentTransactions[index]
+            guard !item.isFixedCost else { return } // 固定費はここから削除不可とする
+            try? transactionService.deleteTransaction(id: item.id)
+        }
+        fetchData()
+    }
+
+    // サイドメニュー用等のアクション
+    func openInputModal(with category: String? = nil) {
+        self.initialInputCategory = category
+        self.showInputModal = true
+    }
+
+    /// デフォルトカテゴリのマイグレーション（初回 or バージョンアップ時に1回だけ実行）
+    /// - Note: fetchData() から分離して init() 時に1回だけ呼ぶことで、
+    ///         データ取得のたびに UserDefaults を参照するコストを回避する
+    private func migrateDefaultCategoriesIfNeeded() {
+        let defaultCategoryKey = "hasCreatedDefaultCategories_v3"
+        guard !UserDefaults.standard.bool(forKey: defaultCategoryKey) else { return }
+
+        // 既存カテゴリを全削除して固定カテゴリに置き換える
+        let catDesc = FetchDescriptor<ItemCategory>(sortBy: [SortDescriptor(\.orderIndex)])
+        let existing = (try? context.fetch(catDesc)) ?? []
+        for cat in existing { context.delete(cat) }
+
+        let defaultCategories: [(name: String, icon: String, order: Int)] = [
+            ("食費",     "fork.knife",           0),
+            ("交際費",   "person.2.fill",         1),
+            ("日用品",   "cart.fill",             2),
+            ("趣味・娯楽", "gamecontroller.fill",  3),
+            ("交通費",   "tram.fill",             4),
+            ("美容・衣服", "tshirt.fill",          5),
+            ("その他",   "ellipsis.circle.fill",  6),
+        ]
+        for entry in defaultCategories {
+            context.insert(ItemCategory(
+                name: entry.name,
+                totalAmount: 0,
+                spentAmount: 0,
+                iconName: entry.icon,
+                orderIndex: entry.order
+            ))
+        }
+        try? context.save()
+        UserDefaults.standard.set(true, forKey: defaultCategoryKey)
+    }
+
     /// App Group UserDefaults にウィジェット用スナップショットを書き込む
+    /// NOTE: WidgetDataManager.swift がプロジェクトに未登録のため、ここに実装を保持する
     private func saveWidgetSnapshot() {
         let suiteName = "group.com.arima0903.NoLookBudget"
         let key = "widget_budget_snapshot_v1"
@@ -331,21 +356,5 @@ class DashboardViewModel: ObservableObject {
         }
         // ウィジェットに即時反映
         WidgetCenter.shared.reloadAllTimelines()
-    }
-
-    // 直近トランザクションの削除
-    func deleteRecentTransaction(at offsets: IndexSet) {
-        offsets.forEach { index in
-            let item = recentTransactions[index]
-            guard !item.isFixedCost else { return } // 固定費はここから削除不可とする
-            try? transactionService.deleteTransaction(id: item.id)
-        }
-        fetchData()
-    }
-
-    // サイドメニュー用等のアクション
-    func openInputModal(with category: String? = nil) {
-        self.initialInputCategory = category
-        self.showInputModal = true
     }
 }
