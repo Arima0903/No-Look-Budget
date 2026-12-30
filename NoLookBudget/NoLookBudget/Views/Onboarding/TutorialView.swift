@@ -12,104 +12,119 @@ struct TutorialView: View {
     @State private var showBubble = false
     @State private var showWidgetGuideAlert = false
 
-    /// チュートリアルの全ステップ
-    private let steps: [TutorialStep] = [
-        TutorialStep(
-            title: "ようこそ、パイロット！",
-            subtitle: "Orbit Budget の使い方を\n3ステップでご案内します",
-            icon: "hand.wave.fill",
-            iconColor: Color(red: 251/255, green: 146/255, blue: 60/255),
-            mascotMessage: "僕がナビゲートするよ！\n一緒に準備を始めよう 🚀",
-            details: [
-                TutorialDetail(
-                    icon: "gauge.open.with.lines.needle.33percent",
-                    text: "残り予算をゲージで直感管理"
-                ),
-                TutorialDetail(
-                    icon: "bolt.fill",
-                    text: "ウィジェットで開かずに確認"
-                ),
-                TutorialDetail(
-                    icon: "hand.tap.fill",
-                    text: "3秒で支出をサッと記録"
-                ),
+    /// ウィジェット追加手順（OSバージョンにより異なる）
+    private var widgetStepDetails: [TutorialDetail] {
+        if #available(iOS 18, *) {
+            // iOS 18: 長押し → 「編集」→「ウィジェットを追加」
+            return [
+                TutorialDetail(icon: "1.circle.fill", text: "ホーム画面の空白部分を長押し"),
+                TutorialDetail(icon: "2.circle.fill", text: "左上の「編集」→「ウィジェットを追加」をタップ"),
+                TutorialDetail(icon: "3.circle.fill", text: "「Orbit Budget」を検索"),
+                TutorialDetail(icon: "4.circle.fill", text: "好きなサイズを選んで追加！"),
             ]
-        ),
-        TutorialStep(
-            title: "Step 1: 予算を設定しよう",
-            subtitle: "まずは今月使えるお金を決めます",
-            icon: "yensign.circle.fill",
-            iconColor: Color(red: 74/255, green: 222/255, blue: 128/255),
-            mascotMessage: "収入から固定費と貯金を引くだけ！\n残りが今月の「残り予算」だよ",
-            details: [
-                TutorialDetail(
-                    icon: "1.circle.fill",
-                    text: "サイドメニュー → 予算設定 を開く"
-                ),
-                TutorialDetail(
-                    icon: "2.circle.fill",
-                    text: "月の収入を入力する"
-                ),
-                TutorialDetail(
-                    icon: "3.circle.fill",
-                    text: "固定費（家賃・通信費など）を入力"
-                ),
-                TutorialDetail(
-                    icon: "4.circle.fill",
-                    text: "先取り貯金額を設定すれば完了！"
-                ),
-            ],
-            tipText: "💡 固定費を引いた残りが自動で計算されます"
-        ),
-        TutorialStep(
-            title: "Step 2: ウィジェットを配置",
-            subtitle: "ホーム画面で残高を一目チェック",
-            icon: "apps.iphone",
-            iconColor: Color(red: 96/255, green: 165/255, blue: 250/255),
-            mascotMessage: "これが一番大事！\nアプリを開かなくても残高がわかるよ",
-            details: [
-                TutorialDetail(
-                    icon: "1.circle.fill",
-                    text: "ホーム画面を長押し → 左上の＋をタップ"
-                ),
-                TutorialDetail(
-                    icon: "2.circle.fill",
-                    text: "「Orbit Budget」を検索"
-                ),
-                TutorialDetail(
-                    icon: "3.circle.fill",
-                    text: "好きなサイズのウィジェットを追加"
-                ),
-                TutorialDetail(
-                    icon: "4.circle.fill",
-                    text: "ホーム画面に配置して完了！"
-                ),
-            ],
-            tipText: "💡 ウィジェットから直接支出入力もできます"
-        ),
-        TutorialStep(
-            title: "Step 3: 支出をサッと記録",
-            subtitle: "たった3秒で入力完了！",
-            icon: "bolt.circle.fill",
-            iconColor: Color(red: 251/255, green: 146/255, blue: 60/255),
-            mascotMessage: "使ったらすぐ記録！\nこれが浪費を防ぐコツだよ",
-            details: [
-                TutorialDetail(
-                    icon: "1.circle.fill",
-                    text: "画面下の ＋ ボタンをタップ"
-                ),
-                TutorialDetail(
-                    icon: "2.circle.fill",
-                    text: "テンキーで金額を入力"
-                ),
-                TutorialDetail(
-                    icon: "3.circle.fill",
-                    text: "カテゴリを選んで「確定」！"
-                ),
-            ],
-            tipText: "💡 飲み会の立替は「立替」をONにするだけ！"
-        ),
-    ]
+        } else {
+            // iOS 17以前: 長押し → ＋ボタン
+            return [
+                TutorialDetail(icon: "1.circle.fill", text: "ホーム画面を長押し → 左上の＋をタップ"),
+                TutorialDetail(icon: "2.circle.fill", text: "「Orbit Budget」を検索"),
+                TutorialDetail(icon: "3.circle.fill", text: "好きなサイズのウィジェットを追加"),
+                TutorialDetail(icon: "4.circle.fill", text: "ホーム画面に配置して完了！"),
+            ]
+        }
+    }
+
+    /// ウィジェットアラートの手順テキスト（OSバージョンにより異なる）
+    private var widgetAlertMessage: String {
+        if #available(iOS 18, *) {
+            return "1. ホーム画面に戻って空白部分を長押し\n2. 左上の「編集」→「ウィジェットを追加」\n3. 「Orbit Budget」で検索\n4. 好きなサイズを選んで追加！"
+        } else {
+            return "1. ホーム画面に戻って長押し\n2. 左上の＋をタップ\n3. 「Orbit Budget」で検索\n4. 好きなサイズを選んで追加！"
+        }
+    }
+
+    /// チュートリアルの全ステップ
+    private var steps: [TutorialStep] {
+        [
+            TutorialStep(
+                title: "ようこそ、パイロット！",
+                subtitle: "Orbit Budget の使い方を\n3ステップでご案内します",
+                icon: "hand.wave.fill",
+                iconColor: Color(red: 251/255, green: 146/255, blue: 60/255),
+                mascotMessage: "僕がナビゲートするよ！\n一緒に準備を始めよう 🚀",
+                details: [
+                    TutorialDetail(
+                        icon: "gauge.open.with.lines.needle.33percent",
+                        text: "残り予算をゲージで直感管理"
+                    ),
+                    TutorialDetail(
+                        icon: "bolt.fill",
+                        text: "ウィジェットで開かずに確認"
+                    ),
+                    TutorialDetail(
+                        icon: "hand.tap.fill",
+                        text: "3秒で支出をサッと記録"
+                    ),
+                ]
+            ),
+            TutorialStep(
+                title: "Step 1: 予算を設定しよう",
+                subtitle: "まずは今月使えるお金を決めます",
+                icon: "yensign.circle.fill",
+                iconColor: Color(red: 74/255, green: 222/255, blue: 128/255),
+                mascotMessage: "収入から固定費と貯金を引くだけ！\n残りが今月の「残り予算」だよ",
+                details: [
+                    TutorialDetail(
+                        icon: "1.circle.fill",
+                        text: "サイドメニュー → 予算設定 を開く"
+                    ),
+                    TutorialDetail(
+                        icon: "2.circle.fill",
+                        text: "月の収入を入力する"
+                    ),
+                    TutorialDetail(
+                        icon: "3.circle.fill",
+                        text: "固定費（家賃・通信費など）を入力"
+                    ),
+                    TutorialDetail(
+                        icon: "4.circle.fill",
+                        text: "先取り貯金額を設定すれば完了！"
+                    ),
+                ],
+                tipText: "💡 固定費を引いた残りが自動で計算されます"
+            ),
+            TutorialStep(
+                title: "Step 2: ウィジェットを配置",
+                subtitle: "ホーム画面で残高を一目チェック",
+                icon: "apps.iphone",
+                iconColor: Color(red: 96/255, green: 165/255, blue: 250/255),
+                mascotMessage: "これが一番大事！\nアプリを開かなくても残高がわかるよ",
+                details: widgetStepDetails,
+                tipText: "💡 手順が異なる場合は「設定」→「ホーム画面とアプリライブラリ」からも追加できます"
+            ),
+            TutorialStep(
+                title: "Step 3: 支出をサッと記録",
+                subtitle: "たった3秒で入力完了！",
+                icon: "bolt.circle.fill",
+                iconColor: Color(red: 251/255, green: 146/255, blue: 60/255),
+                mascotMessage: "使ったらすぐ記録！\nこれが浪費を防ぐコツだよ",
+                details: [
+                    TutorialDetail(
+                        icon: "1.circle.fill",
+                        text: "画面下の ＋ ボタンをタップ"
+                    ),
+                    TutorialDetail(
+                        icon: "2.circle.fill",
+                        text: "テンキーで金額を入力"
+                    ),
+                    TutorialDetail(
+                        icon: "3.circle.fill",
+                        text: "カテゴリを選んで「確定」！"
+                    ),
+                ],
+                tipText: "💡 飲み会の立替は「立替」をONにするだけ！"
+            ),
+        ]
+    }
 
     var body: some View {
         ZStack {
@@ -162,7 +177,7 @@ struct TutorialView: View {
                 }
             }
         } message: {
-            Text("1. ホーム画面に戻って長押し\n2. 左上の＋をタップ\n3. 「Orbit Budget」で検索\n4. 好きなサイズを選んで追加！")
+            Text(widgetAlertMessage)
         }
         .onAppear {
             startMascotAnimation()

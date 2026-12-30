@@ -186,6 +186,7 @@ struct SettingsView: View {
             }
             .sheet(isPresented: $showPaywall) {
                 PaywallView()
+                    .preferredColorScheme(.dark) // Astronautテーマ強制
             }
         }
         .accessibilityIdentifier("settingsView")

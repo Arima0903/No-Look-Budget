@@ -153,10 +153,17 @@ struct MonthlyReviewView: View {
                             Image(systemName: "star.fill")
                                 .font(.caption)
                                 .foregroundColor(.yellow)
-                            Text("アプリ使用開始からの累計節約額")
-                                .font(.caption)
-                                .fontWeight(.bold)
-                                .foregroundColor(.gray)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("アプリ使用開始からの累計節約額")
+                                    .font(.caption)
+                                    .fontWeight(.bold)
+                                    .foregroundColor(.gray)
+                                if !viewModel.savingsStartMonth.isEmpty {
+                                    Text("\(viewModel.savingsStartMonth)〜の実績")
+                                        .font(.caption2)
+                                        .foregroundColor(.gray.opacity(0.7))
+                                }
+                            }
                             Spacer()
                         }
 

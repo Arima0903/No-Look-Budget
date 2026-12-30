@@ -133,7 +133,7 @@ class QuickInputViewModel: ObservableObject {
             }
             // 完了ポップアップ用データをセット（立替総額を表示）
             self.completionAmount = "¥\(formatCurrency(totalAmount))"
-            self.completionCategory = (selectedCategory?.name ?? "その他") + "（立替含む）"
+            self.completionCategory = (selectedCategory?.name ?? ItemCategory.otherCategoryName) + "（立替含む）"
         } else {
             // 通常の1段入力の保存処理
             guard let finalResultString = calculateResult(),
@@ -158,7 +158,7 @@ class QuickInputViewModel: ObservableObject {
             if inputMode == .income {
                 self.completionCategory = selectedIncomeCategory ?? "収入"
             } else {
-                self.completionCategory = selectedCategory?.name ?? "その他"
+                self.completionCategory = selectedCategory?.name ?? ItemCategory.otherCategoryName
             }
         }
         

@@ -146,7 +146,7 @@ struct CategoryConfigurationView: View {
 
             // 「その他」セクション
             Section(header: Text("自動計算").foregroundColor(.gray)) {
-                if let otherCat = viewModel.categories.first(where: { $0.name == ConfigurationViewModel.otherCategoryName }) {
+                if let otherCat = viewModel.categories.first(where: { $0.name == ItemCategory.otherCategoryName }) {
                     HStack {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(spacing: 4) {

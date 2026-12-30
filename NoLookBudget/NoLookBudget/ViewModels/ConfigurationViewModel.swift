@@ -25,9 +25,6 @@ class ConfigurationViewModel: ObservableObject {
     @Published var draftCategoryName: String = ""
     @Published var draftCategoryAmount: String = ""
     
-    // 「その他」カテゴリ名定数
-    static let otherCategoryName = "その他"
-
     // デフォルト固定カテゴリ（無償プランで削除・名前変更不可）
     static let defaultCategoryNames: [String] = ["食費", "交際費", "日用品", "趣味・娯楽", "交通費", "美容・衣服"]
 
@@ -40,14 +37,14 @@ class ConfigurationViewModel: ObservableObject {
     var canAddCategory: Bool {
         guard isPremium else { return false }
         let customCount = categories.filter { cat in
-            cat.name != Self.otherCategoryName && !Self.defaultCategoryNames.contains(cat.name)
+            cat.name != ItemCategory.otherCategoryName && !Self.defaultCategoryNames.contains(cat.name)
         }.count
         return customCount < 3
     }
 
     /// デフォルトカテゴリかどうかを判定
     static func isDefaultCategory(_ name: String) -> Bool {
-        defaultCategoryNames.contains(name) || name == otherCategoryName
+        defaultCategoryNames.contains(name) || name == ItemCategory.otherCategoryName
     }
     
     var isCategoryNameValid: Bool {
@@ -301,7 +298,7 @@ class ConfigurationViewModel: ObservableObject {
             category.totalAmount = amount
         } else {
             // 「その他」カテゴリの直前に挿入する
-            let insertIndex = categories.firstIndex(where: { $0.name == Self.otherCategoryName }) ?? categories.count
+            let insertIndex = categories.firstIndex(where: { $0.name == ItemCategory.otherCategoryName }) ?? categories.count
             // 挿入位置以降の orderIndex をずらす
             for i in insertIndex..<categories.count {
                 categories[i].orderIndex = i + 1
@@ -370,18 +367,18 @@ class ConfigurationViewModel: ObservableObject {
         // 全カテゴリを取得
         let catDesc = FetchDescriptor<ItemCategory>(sortBy: [SortDescriptor(\.orderIndex)])
         let allCats = (try? context.fetch(catDesc)) ?? []
-        let regularCats = allCats.filter { $0.name != Self.otherCategoryName }
+        let regularCats = allCats.filter { $0.name != ItemCategory.otherCategoryName }
         let regularTotal = regularCats.reduce(0) { $0 + $1.totalAmount }
         let otherAmount = max(0, totalBudget - regularTotal)
 
-        if let otherCat = allCats.first(where: { $0.name == Self.otherCategoryName }) {
+        if let otherCat = allCats.first(where: { $0.name == ItemCategory.otherCategoryName }) {
             // 既存の「その他」を更新（常に最後尾に配置）
             otherCat.totalAmount = otherAmount
             otherCat.orderIndex = regularCats.count
         } else {
             // 初回: 「その他」を作成
             let newOtherCat = ItemCategory(
-                name: Self.otherCategoryName,
+                name: ItemCategory.otherCategoryName,
                 totalAmount: otherAmount,
                 spentAmount: 0,
                 orderIndex: regularCats.count
@@ -392,74 +389,7 @@ class ConfigurationViewModel: ObservableObject {
     }
 
     private func reloadWidgets() {
-        saveWidgetSnapshot()
+        WidgetDataManager.save(context: context)
         WidgetCenter.shared.reloadAllTimelines()
-    }
-
-    /// App Group UserDefaults にウィジェット用スナップショットを書き込む
-    private func saveWidgetSnapshot() {
-        let suiteName = "group.com.arima0903.NoLookBudget"
-        let key = "widget_budget_snapshot_v1"
-        guard let defaults = UserDefaults(suiteName: suiteName) else { return }
-
-        let budgetDesc = FetchDescriptor<Budget>(sortBy: [SortDescriptor(\.month, order: .reverse)])
-        let budgets = (try? context.fetch(budgetDesc)) ?? []
-        let calendar = Calendar.current
-        let currentYM = calendar.dateComponents([.year, .month], from: Date())
-        let budget = budgets.first(where: {
-            let c = calendar.dateComponents([.year, .month], from: $0.month)
-            return c.year == currentYM.year && c.month == currentYM.month
-        }) ?? budgets.first
-
-        let displayTotal = budget?.incomeAmount ?? budget?.totalAmount ?? 0.0
-        let fixedAndSavings = displayTotal - (budget?.totalAmount ?? 0.0)
-        let budgetSpent = (budget?.spentAmount ?? 0.0) + fixedAndSavings
-
-        let catDesc = FetchDescriptor<ItemCategory>(sortBy: [SortDescriptor(\.orderIndex)])
-        let cats = (try? context.fetch(catDesc)) ?? []
-
-        // 当月のカテゴリ別支出額を ExpenseTransaction から集計
-        var monthlyCatSpent: [UUID: Double] = [:]
-        if let startOfMonth = calendar.date(from: currentYM),
-           let endOfMonth = calendar.date(byAdding: DateComponents(month: 1, day: -1, hour: 23, minute: 59, second: 59), to: startOfMonth) {
-            let txPredicate = #Predicate<ExpenseTransaction> { tx in
-                tx.date >= startOfMonth && tx.date <= endOfMonth
-                && tx.isIncome == false && tx.isIOU == false && tx.isFixedCost == false
-            }
-            let txDesc = FetchDescriptor<ExpenseTransaction>(predicate: txPredicate)
-            let monthlyTxs = (try? context.fetch(txDesc)) ?? []
-            for tx in monthlyTxs {
-                if let catId = tx.categoryId {
-                    monthlyCatSpent[catId, default: 0] += tx.amount
-                }
-            }
-        }
-
-        struct CatSnap: Encodable {
-            let name: String; let remainingAmount: Int; let ratio: Double
-        }
-        struct Snap: Encodable {
-            let budgetTotal: Double; let budgetSpent: Double; let categories: [CatSnap]; let usePercentageDisplay: Bool
-        }
-        let usePercentage = UserDefaults.standard.bool(forKey: "widgetPercentageDisplay")
-        let isPremiumFlag = UserDefaults.standard.bool(forKey: "isPremiumEnabled")
-        let maxCats = isPremiumFlag ? 9 : 6
-        let displayCats = cats.filter { $0.name != Self.otherCategoryName }
-        let snap = Snap(
-            budgetTotal: displayTotal,
-            budgetSpent: budgetSpent,
-            categories: Array(displayCats.prefix(maxCats)).map { cat in
-                let spent = monthlyCatSpent[cat.id] ?? 0
-                return CatSnap(
-                    name: cat.name,
-                    remainingAmount: Int(cat.totalAmount - spent),
-                    ratio: cat.totalAmount > 0 ? (spent / cat.totalAmount) : 0.0
-                )
-            },
-            usePercentageDisplay: usePercentage
-        )
-        if let encoded = try? JSONEncoder().encode(snap) {
-            defaults.set(encoded, forKey: key)
-        }
     }
 }

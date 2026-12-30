@@ -35,7 +35,13 @@ enum WidgetDataManager {
     /// TransactionService / ConfigurationViewModel の save 後に呼ぶ
     static func save(context: ModelContext) {
         guard let defaults = UserDefaults(suiteName: suiteName) else { return }
+        if let encoded = try? JSONEncoder().encode(makeSnapshot(context: context)) {
+            defaults.set(encoded, forKey: key)
+        }
+    }
 
+    /// 当月の予算とカテゴリ別支出からスナップショットを組み立てる
+    static func makeSnapshot(context: ModelContext) -> WidgetBudgetSnapshot {
         // 当月予算を取得
         let budgetDesc = FetchDescriptor<Budget>(sortBy: [SortDescriptor(\.month, order: .reverse)])
         let budgets = (try? context.fetch(budgetDesc)) ?? []
@@ -46,35 +52,54 @@ enum WidgetDataManager {
             return c.year == currentYM.year && c.month == currentYM.month
         }) ?? budgets.first
 
-        let displayTotal = budget?.incomeAmount ?? budget?.totalAmount ?? 0.0
-        let fixedAndSavings = displayTotal - (budget?.totalAmount ?? 0.0)
-        let budgetSpent = (budget?.spentAmount ?? 0.0) + fixedAndSavings
-
         // カテゴリ取得（その他を除外、プレミアム: 9個、無償: 6個）
         let catDesc = FetchDescriptor<ItemCategory>(sortBy: [SortDescriptor(\.orderIndex)])
         let cats = (try? context.fetch(catDesc)) ?? []
+        let monthlyCatSpent = monthlyCategorySpent(context: context)
         let isPremium = UserDefaults.standard.bool(forKey: "isPremiumEnabled")
         let maxCats = isPremium ? 9 : 6
-        let displayCats = cats.filter { $0.name != "その他" }
-        let catSnapshots = Array(displayCats.prefix(maxCats)).map {
-            WidgetCategorySnapshot(
-                name: $0.name,
-                remainingAmount: Int($0.totalAmount - $0.spentAmount),
-                ratio: $0.totalAmount > 0 ? ($0.spentAmount / $0.totalAmount) : 0.0
+        let displayCats = cats.filter { $0.name != ItemCategory.otherCategoryName }
+        let catSnapshots = displayCats.prefix(maxCats).map { cat in
+            let spent = monthlyCatSpent[cat.id] ?? 0
+            return WidgetCategorySnapshot(
+                name: cat.name,
+                remainingAmount: Int(cat.totalAmount - spent),
+                ratio: cat.totalAmount > 0 ? (spent / cat.totalAmount) : 0.0
             )
         }
 
         let usePercentage = UserDefaults.standard.bool(forKey: "widgetPercentageDisplay")
-        let snapshot = WidgetBudgetSnapshot(
-            budgetTotal: displayTotal,
-            budgetSpent: budgetSpent,
+        return WidgetBudgetSnapshot(
+            budgetTotal: budget?.displayTotal ?? 0,
+            budgetSpent: budget?.displaySpent ?? 0,
             categories: Array(catSnapshots),
             usePercentageDisplay: usePercentage
         )
+    }
 
-        if let encoded = try? JSONEncoder().encode(snapshot) {
-            defaults.set(encoded, forKey: key)
+    /// 当月のカテゴリ別支出額を集計する（収入・立替・固定費は除外）
+    /// - Note: ItemCategory.spentAmount は月をまたいで累積するため使用しない
+    private static func monthlyCategorySpent(context: ModelContext) -> [UUID: Double] {
+        let calendar = Calendar.current
+        let currentYM = calendar.dateComponents([.year, .month], from: Date())
+        guard let startOfMonth = calendar.date(from: currentYM),
+              let endOfMonth = calendar.date(
+                byAdding: DateComponents(month: 1, day: -1, hour: 23, minute: 59, second: 59),
+                to: startOfMonth
+              )
+        else { return [:] }
+
+        let descriptor = FetchDescriptor<ExpenseTransaction>(predicate: #Predicate { tx in
+            tx.date >= startOfMonth && tx.date <= endOfMonth
+            && tx.isIncome == false && tx.isIOU == false && tx.isFixedCost == false
+        })
+        var result: [UUID: Double] = [:]
+        for tx in (try? context.fetch(descriptor)) ?? [] {
+            if let catId = tx.categoryId {
+                result[catId, default: 0] += tx.amount
+            }
         }
+        return result
     }
 
     /// ウィジェット側から呼ぶ読み込みメソッド（Widgetターゲットからも参照可）

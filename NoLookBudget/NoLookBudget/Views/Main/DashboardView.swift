@@ -205,7 +205,7 @@ struct DashboardView: View {
                                 .shadow(color: .black.opacity(0.6), radius: 4)
                                 .padding(.horizontal, 15)
 
-                            let displayCategories = viewModel.categories.filter { $0.name != ConfigurationViewModel.otherCategoryName }
+                            let displayCategories = viewModel.categories.filter { $0.name != ItemCategory.otherCategoryName }
                             // 9個の場合は少し小さくするためにspacingを調整
                             let gridSpacing: CGFloat = displayCategories.count > 6 ? 12 : 20
 
@@ -471,12 +471,6 @@ struct BudgetGaugeView: View {
             
             // 宇宙飛行士モチーフはダッシュボード全体の右上に移動しました
             
-            let displayTotal = budget?.incomeAmount ?? budget?.totalAmount ?? 0.0
-            let fixedAndSavings = displayTotal - (budget?.totalAmount ?? 0.0)
-            let displaySpent = (budget?.spentAmount ?? 0.0) + fixedAndSavings
-            let spentRatio = displayTotal > 0 ? (displaySpent / displayTotal) : 0.0
-            let clampedRatio = min(max(spentRatio, 0), 1)
-            
             // 使用済み（オレンジ〜赤グラデーション）
             // startAngle: 0°（3時）→ rotationEffect(-90°) → 12時開始になるよう逆算
             Circle()
@@ -491,7 +485,7 @@ struct BudgetGaugeView: View {
                     style: StrokeStyle(lineWidth: 35, lineCap: .butt)
                 )
                 .rotationEffect(.degrees(-90))
-                .shadow(color: Theme.coralRed.opacity(clampedRatio > 0.8 ? 0.3 : 0), radius: 10)
+                .shadow(color: Theme.coralRed.opacity(targetRatio > 0.8 ? 0.3 : 0), radius: 10)
             
             // 残高の緑ライン (赤の終点から1周の終わりまで)
             if animatedRatio < 1.0 {
@@ -507,12 +501,7 @@ struct BudgetGaugeView: View {
             
             // 中央空洞への情報表示
             VStack(spacing: 2) {
-                let displayTotal = budget?.incomeAmount ?? budget?.totalAmount ?? 0.0
-                let fixedAndSavings = displayTotal - (budget?.totalAmount ?? 0.0)
-                let displaySpent = (budget?.spentAmount ?? 0.0) + fixedAndSavings
-                let spentRatio = displayTotal > 0 ? (displaySpent / displayTotal) : 0.0
-                
-                Text("手取り総額: ¥\(formatCurrency(displayTotal))")
+                Text("手取り総額: ¥\(formatCurrency(budget?.displayTotal ?? 0))")
                     .font(.caption2)
                     .fontWeight(.bold)
                     .foregroundColor(.white.opacity(0.65))
@@ -523,7 +512,7 @@ struct BudgetGaugeView: View {
                     .fontWeight(.bold)
                     .foregroundColor(.white.opacity(0.7))
                 
-                let remainingColor: Color = (spentRatio > 0.8) ? Theme.coralRed : ((spentRatio > 0.5) ? Theme.warmOrange : Theme.textMain)
+                let remainingColor: Color = (targetRatio > 0.8) ? Theme.coralRed : ((targetRatio > 0.5) ? Theme.warmOrange : Theme.textMain)
                 
                 Text("¥\(formatCurrency(budget?.remainingAmount ?? 0))")
                     .font(.system(size: 34, weight: .black, design: .rounded))
@@ -541,7 +530,7 @@ struct BudgetGaugeView: View {
                     .fontWeight(.bold)
                     .foregroundColor(.white.opacity(0.65))
                 
-                Text("¥\(formatCurrency(displaySpent))")
+                Text("¥\(formatCurrency(budget?.displaySpent ?? 0))")
                     .font(.system(size: 24, weight: .bold, design: .rounded))
                     .foregroundColor(Theme.coralRed)
                 
@@ -584,11 +573,7 @@ struct BudgetGaugeView: View {
 
     /// 予算プロパティから計算した目標比率（0〜1）
     private var targetRatio: Double {
-        let displayTotal = budget?.incomeAmount ?? budget?.totalAmount ?? 0.0
-        let fixedAndSavings = displayTotal - (budget?.totalAmount ?? 0.0)
-        let displaySpent = (budget?.spentAmount ?? 0.0) + fixedAndSavings
-        let ratio = displayTotal > 0 ? (displaySpent / displayTotal) : 0.0
-        return min(max(ratio, 0), 1)
+        min(max(budget?.displaySpentRatio ?? 0, 0), 1)
     }
 
     private func updateRatio() {
