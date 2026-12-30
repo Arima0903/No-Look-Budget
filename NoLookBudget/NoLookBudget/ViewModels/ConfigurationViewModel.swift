@@ -25,9 +25,6 @@ class ConfigurationViewModel: ObservableObject {
     @Published var draftCategoryName: String = ""
     @Published var draftCategoryAmount: String = ""
     
-    // 「その他」カテゴリ名定数
-    static let otherCategoryName = "その他"
-
     // デフォルト固定カテゴリ（無償プランで削除・名前変更不可）
     static let defaultCategoryNames: [String] = ["食費", "交際費", "日用品", "趣味・娯楽", "交通費", "美容・衣服"]
 
@@ -40,14 +37,14 @@ class ConfigurationViewModel: ObservableObject {
     var canAddCategory: Bool {
         guard isPremium else { return false }
         let customCount = categories.filter { cat in
-            cat.name != Self.otherCategoryName && !Self.defaultCategoryNames.contains(cat.name)
+            cat.name != ItemCategory.otherCategoryName && !Self.defaultCategoryNames.contains(cat.name)
         }.count
         return customCount < 3
     }
 
     /// デフォルトカテゴリかどうかを判定
     static func isDefaultCategory(_ name: String) -> Bool {
-        defaultCategoryNames.contains(name) || name == otherCategoryName
+        defaultCategoryNames.contains(name) || name == ItemCategory.otherCategoryName
     }
     
     var isCategoryNameValid: Bool {
@@ -301,7 +298,7 @@ class ConfigurationViewModel: ObservableObject {
             category.totalAmount = amount
         } else {
             // 「その他」カテゴリの直前に挿入する
-            let insertIndex = categories.firstIndex(where: { $0.name == Self.otherCategoryName }) ?? categories.count
+            let insertIndex = categories.firstIndex(where: { $0.name == ItemCategory.otherCategoryName }) ?? categories.count
             // 挿入位置以降の orderIndex をずらす
             for i in insertIndex..<categories.count {
                 categories[i].orderIndex = i + 1
@@ -370,18 +367,18 @@ class ConfigurationViewModel: ObservableObject {
         // 全カテゴリを取得
         let catDesc = FetchDescriptor<ItemCategory>(sortBy: [SortDescriptor(\.orderIndex)])
         let allCats = (try? context.fetch(catDesc)) ?? []
-        let regularCats = allCats.filter { $0.name != Self.otherCategoryName }
+        let regularCats = allCats.filter { $0.name != ItemCategory.otherCategoryName }
         let regularTotal = regularCats.reduce(0) { $0 + $1.totalAmount }
         let otherAmount = max(0, totalBudget - regularTotal)
 
-        if let otherCat = allCats.first(where: { $0.name == Self.otherCategoryName }) {
+        if let otherCat = allCats.first(where: { $0.name == ItemCategory.otherCategoryName }) {
             // 既存の「その他」を更新（常に最後尾に配置）
             otherCat.totalAmount = otherAmount
             otherCat.orderIndex = regularCats.count
         } else {
             // 初回: 「その他」を作成
             let newOtherCat = ItemCategory(
-                name: Self.otherCategoryName,
+                name: ItemCategory.otherCategoryName,
                 totalAmount: otherAmount,
                 spentAmount: 0,
                 orderIndex: regularCats.count

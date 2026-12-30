@@ -52,17 +52,13 @@ enum WidgetDataManager {
             return c.year == currentYM.year && c.month == currentYM.month
         }) ?? budgets.first
 
-        let displayTotal = budget?.incomeAmount ?? budget?.totalAmount ?? 0.0
-        let fixedAndSavings = displayTotal - (budget?.totalAmount ?? 0.0)
-        let budgetSpent = (budget?.spentAmount ?? 0.0) + fixedAndSavings
-
         // カテゴリ取得（その他を除外、プレミアム: 9個、無償: 6個）
         let catDesc = FetchDescriptor<ItemCategory>(sortBy: [SortDescriptor(\.orderIndex)])
         let cats = (try? context.fetch(catDesc)) ?? []
         let monthlyCatSpent = monthlyCategorySpent(context: context)
         let isPremium = UserDefaults.standard.bool(forKey: "isPremiumEnabled")
         let maxCats = isPremium ? 9 : 6
-        let displayCats = cats.filter { $0.name != "その他" }
+        let displayCats = cats.filter { $0.name != ItemCategory.otherCategoryName }
         let catSnapshots = displayCats.prefix(maxCats).map { cat in
             let spent = monthlyCatSpent[cat.id] ?? 0
             return WidgetCategorySnapshot(
@@ -74,8 +70,8 @@ enum WidgetDataManager {
 
         let usePercentage = UserDefaults.standard.bool(forKey: "widgetPercentageDisplay")
         return WidgetBudgetSnapshot(
-            budgetTotal: displayTotal,
-            budgetSpent: budgetSpent,
+            budgetTotal: budget?.displayTotal ?? 0,
+            budgetSpent: budget?.displaySpent ?? 0,
             categories: Array(catSnapshots),
             usePercentageDisplay: usePercentage
         )

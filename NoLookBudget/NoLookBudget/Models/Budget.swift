@@ -28,6 +28,24 @@ final class Budget {
     }
 }
 
+// MARK: - 表示用の集計値（ホーム画面とウィジェットで共用）
+
+extension Budget {
+    /// 手取り総額（未設定の場合は予算総額）
+    var displayTotal: Double { incomeAmount ?? totalAmount }
+
+    /// 手取り総額のうち、固定費と先取り貯金に充てた額
+    var fixedAndSavings: Double { displayTotal - totalAmount }
+
+    /// 固定費・貯金込みの使用済み額
+    var displaySpent: Double { spentAmount + fixedAndSavings }
+
+    /// 手取り総額に対する使用率（予算超過時は1を超える）
+    var displaySpentRatio: Double {
+        displayTotal > 0 ? (displaySpent / displayTotal) : 0
+    }
+}
+
 @Model
 final class FixedCostSetting {
     var id: UUID = UUID()

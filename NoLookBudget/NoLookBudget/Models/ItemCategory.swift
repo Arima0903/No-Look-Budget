@@ -3,6 +3,9 @@ import SwiftData
 
 @Model
 final class ItemCategory {
+    /// 未分類の残り予算をまとめる「その他」カテゴリの名前
+    static let otherCategoryName = "その他"
+
     var id: UUID = UUID()
     var name: String
     var totalAmount: Double

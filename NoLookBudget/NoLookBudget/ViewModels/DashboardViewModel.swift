@@ -238,9 +238,9 @@ class DashboardViewModel: ObservableObject {
             } else {
                 lastDay = calendar.component(.day, from: endOfSelectedMonth)
             }
-            // BudgetGaugeView と同じロジックで総枠・残りを計算する
-            let displayTotal = budget.incomeAmount ?? budget.totalAmount
-            let fixedAndSavings = displayTotal - budget.totalAmount
+            // BudgetGaugeView と同じ集計値を使う
+            let displayTotal = budget.displayTotal
+            let fixedAndSavings = budget.fixedAndSavings
             var accumulatedVarSpent: Double = 0
 
             for day in 1...lastDay {
@@ -302,7 +302,7 @@ class DashboardViewModel: ObservableObject {
             ("趣味・娯楽", "gamecontroller.fill",  3),
             ("交通費",   "tram.fill",             4),
             ("美容・衣服", "tshirt.fill",          5),
-            ("その他",   "ellipsis.circle.fill",  6),
+            (ItemCategory.otherCategoryName, "ellipsis.circle.fill",  6),
         ]
         for entry in defaultCategories {
             context.insert(ItemCategory(
